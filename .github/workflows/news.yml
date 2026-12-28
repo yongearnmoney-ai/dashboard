@@ -1,0 +1,35 @@
+name: 뉴스 갱신
+on:
+  schedule:
+    - cron: "17 20-23,0-14 * * *"   # 한국 시간 오전 5시 ~ 밤 11시, 매시간
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: dashboard
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: 뉴스 제목 가져오기
+        run: python3 fetch_news.py
+      - name: 뉴스 저장
+        run: |
+          git config user.name "news-bot"
+          git config user.email "news-bot@users.noreply.github.com"
+          git add news.json
+          git diff --cached --quiet || git commit -m "뉴스 갱신"
+          git pull --rebase && git push
+      - name: 웹페이지 준비
+        run: mkdir _site && cp index.html news.json _site/
+      - uses: actions/upload-pages-artifact@v5
+      - id: deploy
+        uses: actions/deploy-pages@v5
